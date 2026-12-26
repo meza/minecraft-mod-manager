@@ -52,9 +52,9 @@ export const scanFiles = async (
   performance.mark('lib-scan-start');
   const lookupResults = await getScanResults(files, installations);
 
-  const normalizers: Promise<ScanResults>[] = [];
+  const normalizers: Promise<ScanResults | null>[] = [];
 
-  const normalizeResults = async (lookupResult: ResultItem): Promise<ScanResults> => {
+  const normalizeResults = async (lookupResult: ResultItem): Promise<ScanResults | null> => {
     lookupResult.hits.sort((hit1, hit2) => {
       if (hit1.platform === prefer && hit2.platform !== prefer) {
         // there can't be 2 identical hits from the same platform
@@ -63,7 +63,8 @@ export const scanFiles = async (
       return 1;
     });
 
-    const allDetails = [];
+    const finalDetails = [];
+    const matchedHits = [];
 
     for (let i = 0; i < lookupResult.hits.length; i++) {
       try {
@@ -76,7 +77,10 @@ export const scanFiles = async (
           false //TODO: Figure out how to handle this. Should scan allow fallback? Does it even matter? What's the logic here?
         );
 
-        allDetails[i] = deets;
+        if (deets !== undefined) {
+          finalDetails.push(deets);
+          matchedHits.push(lookupResult.hits[i]);
+        }
       } catch (error) {
         if (!(error instanceof CurseforgeDownloadUrlError || error instanceof NoRemoteFileFound)) {
           // Edge case for a freak Curseforge bug and the no remote file
@@ -85,15 +89,17 @@ export const scanFiles = async (
       }
     }
 
-    const finalDetails = allDetails.filter((deets) => deets !== undefined);
-
     performance.mark('lib-scan-end');
     performance.measure('lib-scan', 'lib-scan-start', 'lib-scan-end');
+
+    if (finalDetails.length === 0) {
+      return null;
+    }
 
     return {
       preferredDetails: finalDetails[0],
       allRemoteDetails: finalDetails,
-      localDetails: lookupResult.hits
+      localDetails: matchedHits
     };
   };
 
@@ -105,7 +111,7 @@ export const scanFiles = async (
 
   const result: ScanResults[] = [];
   normalizedResults.forEach((normalizeResult) => {
-    if (normalizeResult.status === 'rejected') {
+    if (normalizeResult.status === 'rejected' || normalizeResult.value === null) {
       return;
     }
 

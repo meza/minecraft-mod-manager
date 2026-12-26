@@ -242,6 +242,25 @@ describe('The Scan action', () => {
       expect(logCalls[3][0]).toMatchInlineSnapshot('"  ❌ second-bad-mod"');
       expect(logCalls[4][0]).toContain(randomModName);
     });
+
+    it<LocalTestContext>('does not crash when a scan result has undefined preferredDetails', async ({
+      options,
+      logger
+    }) => {
+      const validResult = generateScanResult({ name: 'Fabric API' }).generated;
+      const incompleteResult = generateScanResult().generated;
+      incompleteResult.preferredDetails = undefined as never;
+      incompleteResult.allRemoteDetails = [];
+
+      vi.mocked(scanLib).mockResolvedValueOnce([validResult, incompleteResult]);
+      vi.mocked(shouldAddScanResults).mockResolvedValueOnce(false);
+      vi.mocked(getModFiles).mockResolvedValueOnce([]);
+
+      await scan(options, logger);
+
+      expect(vi.mocked(logger.log)).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(logger.log).mock.calls[0][0]).toContain('Fabric API');
+    });
   });
 
   describe('when there are half-state files in the mods folder', () => {

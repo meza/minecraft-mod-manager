@@ -313,13 +313,7 @@ describe('The scan library', () => {
           context.randomInstallations
         );
 
-        expect(actual).toEqual([
-          {
-            preferredDetails: undefined,
-            allRemoteDetails: [],
-            localDetails: lookupResult.hits
-          }
-        ]);
+        expect(actual).toEqual([]);
       });
 
       it<LocalTestContext>('skips the mods in error for general mod not found ', async (context) => {
@@ -345,11 +339,41 @@ describe('The scan library', () => {
           context.randomInstallations
         );
 
+        expect(actual).toEqual([]);
+      });
+
+      it<LocalTestContext>('keeps localDetails aligned when only a fallback platform succeeds', async (context) => {
+        const preferredHit = generatePlatformLookupResult({
+          modId: 'preferred-id',
+          platform: Platform.MODRINTH
+        }).generated;
+        const fallbackDetails = generateRemoteModDetails().generated;
+        const fallbackHit = generatePlatformLookupResult({
+          modId: 'fallback-id',
+          mod: fallbackDetails,
+          platform: Platform.CURSEFORGE
+        }).generated;
+        const lookupResult = generateResultItem({
+          hits: [preferredHit, fallbackHit]
+        }).generated;
+
+        vi.mocked(getModFiles).mockResolvedValueOnce([chance.word()]);
+        vi.mocked(fetchModDetails).mockRejectedValueOnce(new NoRemoteFileFound('preferred-id', Platform.MODRINTH));
+        vi.mocked(fetchModDetails).mockResolvedValueOnce(fallbackDetails);
+        vi.mocked(lookup).mockResolvedValueOnce([lookupResult]);
+
+        const actual = await scan(
+          context.config,
+          Platform.MODRINTH,
+          context.randomConfiguration,
+          context.randomInstallations
+        );
+
         expect(actual).toEqual([
           {
-            preferredDetails: undefined,
-            allRemoteDetails: [],
-            localDetails: lookupResult.hits
+            preferredDetails: fallbackDetails,
+            allRemoteDetails: [fallbackDetails],
+            localDetails: [fallbackHit]
           }
         ]);
       });

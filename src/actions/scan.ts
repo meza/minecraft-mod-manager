@@ -118,18 +118,15 @@ export const processScanResults = (
 
     if (halfMatching.length > 0 && halfMatching[0].configured) {
       const installationIndex = getInstallation(halfMatching[0].configured, installations);
+      const modName = halfMatching[0].remote?.name ?? halfMatching[0].configured.name;
 
       if (installationIndex > -1) {
         const installation = installations[installationIndex];
         if (halfMatching[0].local.mod.hash !== installation.hash) {
-          logger.log(
-            `${chalk.red('\u274c')} ${halfMatching[0].remote.name} has a different version locally than what is in the lockfile`
-          );
+          logger.log(`${chalk.red('\u274c')} ${modName} has a different version locally than what is in the lockfile`);
         }
       } else {
-        logger.log(
-          `${chalk.red('\u274c')} ${halfMatching[0].remote.name} has a local file that isn't in the lockfile.`
-        );
+        logger.log(`${chalk.red('\u274c')} ${modName} has a local file that isn't in the lockfile.`);
       }
 
       if (halfMatching[0].remote) {
@@ -161,6 +158,10 @@ export const processScanResults = (
     // ================================================================================================================
 
     if (halfMatching.length === 0) {
+      if (!hit.preferredDetails || hit.localDetails.length === 0) {
+        return;
+      }
+
       const message =
         chalk.green('\u2705') + `Found unmanaged mod: ${chalk.bold(chalk.whiteBright(hit.preferredDetails.name))}`;
       logger.log(message, true);
@@ -203,7 +204,7 @@ export const scan = async (options: ScanOptions, logger: Logger) => {
 
   const { unmanaged, unsure } = processScanResults(scanResults, configuration, installations, logger);
 
-  const hasResults = scanResults.length > 0;
+  const hasResults = unmanaged.length > 0 || unsure.length > 0;
   if (hasResults && (await shouldAddScanResults(options, logger))) {
     unmanaged.forEach(({ mod, install }) => {
       configuration.mods.push(mod);
